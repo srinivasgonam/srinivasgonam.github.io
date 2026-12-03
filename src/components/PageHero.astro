@@ -1,0 +1,75 @@
+---
+/**
+ * Inner-page hero on the golden split (61.8 copy / 38.2 geometry).
+ * Primary CTA is always "Book a Discovery Call"; secondary is contextual.
+ */
+import Icon from './Icon.astro';
+import Breadcrumbs from './Breadcrumbs.astro';
+import Photo from './Photo.astro';
+import { HERO_PHOTOS } from '../data/photos';
+import { href } from '../i18n/routes';
+import { useT, type UIKey } from '../i18n';
+
+interface Props {
+  locale: string; pageId: string; eyebrow: string; title: string; intro: string;
+  chips?: string[]; secondary?: { page: string; label: UIKey; hash?: string } | null; primary?: boolean;
+}
+const { locale, pageId, eyebrow, title, intro, chips = [], secondary = { page: 'pricing', label: 'cta.pricing' }, primary = true } = Astro.props;
+const t = useT(locale);
+// A page photo (src/data/photos.ts) takes the art column; pages without one keep their geometry.
+const photo = HERO_PHOTOS[pageId];
+const hasArt = !photo && Astro.slots.has('art');
+---
+<section class="phero">
+  <div class="container">
+    <Breadcrumbs locale={locale} pageId={pageId} />
+    <div class:list={['phero__grid', hasArt && 'phi-grid', photo && 'phero__grid--photo']}>
+      <div class="phero__copy">
+        <p class="eyebrow">{eyebrow}</p>
+        <h1>{title}</h1>
+        <p class="lead">{intro}</p>
+        {chips.length > 0 && <ul class="cluster phero__chips" role="list">{chips.map((c) => <li class="chip"><span class="dot"></span>{c}</li>)}</ul>}
+        <slot name="extra" />
+        {(primary || secondary) && (
+          <div class="cluster phero__ctas">
+            {primary && <a class="btn btn--gold btn-glow" href={href('book', locale)}>{t('cta.book')}<Icon name="arrow" /></a>}
+            {secondary && <a class="btn btn--ghost" href={href(secondary.page, locale, secondary.hash)}>{t(secondary.label)}</a>}
+          </div>
+        )}
+      </div>
+      {hasArt && <div class="phero__art"><slot name="art" /></div>}
+      {photo && (
+        <div class="phero__photo">
+          <Photo photo={photo} eager sizes="(min-width: 1280px) 520px, (min-width: 960px) 42vw, 100vw" />
+        </div>
+      )}
+    </div>
+  </div>
+</section>
+<style>
+  .phero { padding-block: var(--s-34) var(--section-y-tight); position: relative; overflow: hidden; border-bottom: 1px solid var(--line);
+    background: radial-gradient(900px 520px at 88% -12%, rgb(var(--gold-rgb) / 0.07), transparent 66%); }
+  .phero__grid { margin-top: var(--s-55); }
+  .phero__copy h1 { font-size: clamp(2.5rem, 1.5rem + 3.8vw, 3.9rem); }
+  .phero__copy { display: grid; gap: var(--s-21); justify-items: start; }
+  .phero__copy h1 { max-width: 16em; }
+  .phero__chips { list-style: none; padding: 0; }
+  .phero__ctas { margin-top: var(--s-8); }
+  .phero__art { max-width: 420px; inline-size: 100%; justify-self: center; }
+  @media (max-width: 959px) { .phero__art { max-width: 280px; order: -1; justify-self: start; opacity: 0.9; } }
+
+  /* Photo hero: copy left, photo right (~43%) on desktop; photo under the copy on mobile. */
+  .phero__grid--photo { display: grid; gap: var(--s-34); align-items: center; }
+  .phero__grid--photo > * { min-width: 0; }
+  .phero__photo { position: relative; overflow: hidden; border-radius: var(--r-21); border: 1px solid rgb(var(--soma-rgb) / 0.08); aspect-ratio: 16 / 10; background: var(--void-2); }
+  .phero__photo :global(img) { position: absolute; inset: 0; block-size: 100%; object-fit: cover; }
+  /* Soft dark gradient on the edge that faces the copy (top on mobile, start edge on desktop). */
+  .phero__photo::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--void) 55%, transparent), transparent 32%); }
+  @media (min-width: 960px) {
+    .phero__grid--photo { grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr); gap: var(--s-55); }
+    .phero__photo { aspect-ratio: 5 / 4; }
+    .phero__photo::after { background: linear-gradient(90deg, color-mix(in srgb, var(--void) 60%, transparent), transparent 34%); }
+    [dir='rtl'] .phero__photo::after { background: linear-gradient(270deg, color-mix(in srgb, var(--void) 60%, transparent), transparent 34%); }
+  }
+</style>
