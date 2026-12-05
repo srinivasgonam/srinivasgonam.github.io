@@ -13,7 +13,7 @@ import Icon from '../components/Icon.astro';
 import Section from '../components/Section.astro';
 import StoryStage from '../components/geometry/StoryStage.astro';
 import CapabilityTabs from '../components/CapabilityTabs.astro';
-import GateStepper from '../components/GateStepper.astro';
+import GateStaircase from '../components/GateStaircase.astro';
 import PodCards from '../components/PodCards.astro';
 import Commitments from '../components/Commitments.astro';
 import DeliveryMarquee from '../components/DeliveryMarquee.astro';
@@ -156,13 +156,13 @@ const explore = [
   </div>
 </Section>
 
-<!-- 04 · GATES: photo, the five-step path, the gate stepper -->
+<!-- 04 · GATES: photo, the five-step path, the gate staircase -->
 <Section n={4} total={TOTAL} id="gates" class="scene" data-scene titleId="s5-h" label={h.scene5.eyebrow} title={h.scene5.title} lead={h.scene5.text} take={k.gates.take} foot={k.gates.foot}>
   <figure class="scene-photo scene-photo--wide" data-reveal><Photo photo={PHOTOS.h5} sizes="(min-width: 1280px) 1200px, 100vw" /></figure>
   <ol class="v-steps path" role="list">
     {h.scene4.path.map((p, i) => <li class="step" data-reveal><span class="n path__n mono">{String(i + 1).padStart(2, '0')}</span><h3>{p.title}</h3><p>{p.text}</p></li>)}
   </ol>
-  <div class="gates__stepper"><GateStepper locale={locale} uid="home-gates" /></div>
+  <div class="gates__stepper"><GateStaircase uid="home-gates" /></div>
 </Section>
 
 <!-- 05 · PRICING: the one light section; meters still grow on scroll -->
