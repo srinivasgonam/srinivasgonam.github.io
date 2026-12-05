@@ -234,7 +234,6 @@ html[dir='rtl'] :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, figcaption, blockq
    redefined here (they are computed at :root, so they must be re-declared). */
 [data-surface='light'], .section--band:not(.scene) {
   --surface-light: #f3efe6;
-  --surface-light: color-mix(in srgb, #f3efe6 93%, var(--t-accent));   /* faint theme tint */
   --soma: #0b0d14; --soma-rgb: 11 13 20;
   --text: #0b0d14;
   --text-muted: rgb(11 13 20 / 0.74);   /* ≈ 9:1 on #f3efe6 */

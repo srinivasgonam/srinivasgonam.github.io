@@ -1,0 +1,45 @@
+/* ==========================================================================
+   CATEGORY THEMES: design style per category (DESIGN-SYSTEM.md §5,
+   CATEGORY-THEMES.md). Set by Base.astro as <html data-category="…">;
+   core pages (home, book, legal, 404) carry no attribute and are untouched.
+
+   Rules kept: existing tokens only, gold stays the single accent; the one
+   colour variation is --cat-hair, an existing --spec-* token used as a 1px
+   decorative hairline (never the only state indicator, hidden in
+   forced-colors). Everything is scoped to <main> so the header, mega menu,
+   footer, mobile bar and locale switcher never change. Logical properties
+   throughout, so RTL mirrors automatically.
+
+   Hero compositions live in PageHero.astro (variant per category).
+   ========================================================================== */
+
+/* ---- Signature hairline (one --spec token per category) ------------------ */
+:root[data-category='capabilities'] { --cat-hair: var(--spec-7); }
+:root[data-category='solutions']    { --cat-hair: var(--spec-5); }
+:root[data-category='industries']   { --cat-hair: var(--spec-4); }
+:root[data-category='model']        { --cat-hair: var(--spec-6); }
+:root[data-category='pricing']      { --cat-hair: var(--spec-3); }
+:root[data-category='resources']    { --cat-hair: var(--spec-1); }
+:root[data-category='company']      { --cat-hair: var(--spec-2); }
+
+/* Featured rims (featured pod, CTA panel, key panels) use the category's single
+   hairline instead of the full spectrum; still a 1px outline at ≤ 0.85 opacity. */
+:root[data-category] main .spec-edge::before { background: var(--cat-hair); opacity: 0.7; }
+/* The sticky in-page nav carries the hairline along its bottom edge. */
+:root[data-category] main .lp-toc ul { border-bottom-color: color-mix(in srgb, var(--cat-hair) 60%, transparent); }
+
+/* ---- Layout primitives (used by category layouts) ------------------------- */
+/* Rounded panel: one large r-21 surface that frames a whole section's content. */
+.rpanel { background: rgb(var(--soma-rgb) / 0.02); border: 1px solid var(--line); border-radius: var(--r-21);
+  box-shadow: var(--edge-highlight); padding: clamp(var(--s-21), 4vw, var(--s-55)); }
+.rpanel--tight { padding-block: var(--s-21); }
+.container.rpanel { padding-inline: clamp(var(--s-21), 4vw, var(--s-55)); }
+@media (forced-colors: active) { .rpanel { border-color: CanvasText; } }
+
+/* Per-category layout overrides were removed in the section-system rebuild (2026-12-04):
+   every page now shares one layout (sections.css). Categories differ only by --cat-hair. */
+
+/* ---- Accessibility ------------------------------------------------------- */
+@media (forced-colors: active) {
+  :root[data-category] main .lp-toc ul { border-bottom-color: CanvasText; }
+}

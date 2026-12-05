@@ -1,75 +1,111 @@
 ---
 /**
- * Inner-page hero on the golden split (61.8 copy / 38.2 geometry).
- * Primary CTA is always "Book a Discovery Call"; secondary is contextual.
+ * Inner-page hero on the GC³ section system: section 00 of every page.
+ *   eyebrow → h1 title → lead → gold rule → stats → buttons | visual  → takeaway → footer strip
+ * Breadcrumbs sit in a slim strip above the frame.
+ *
+ * Every visual the old per-category variants showed is still shown (same files, same alt):
+ *   statement (company)  golden-rectangle mosaic: photo (or geometry tile) + two GoldenRect tiles + art
+ *   blueprint (model)    art beside the copy; the page photo as a wide panel below
+ *   any page with a photo  the photo in the visual column
+ *   no photo             the art slot in the visual column (or a single column if none)
+ *   showcase "mark" slot  kept as a faint watermark inside the frame
  */
 import Icon from './Icon.astro';
 import Breadcrumbs from './Breadcrumbs.astro';
 import Photo from './Photo.astro';
+import Section from './Section.astro';
+import GoldenRect from './geometry/GoldenRect.astro';
 import { HERO_PHOTOS } from '../data/photos';
+import { heroVariantFor, type HeroVariant } from '../data/categories';
 import { href } from '../i18n/routes';
 import { useT, type UIKey } from '../i18n';
+import type { Stat } from '../content/types';
 
 interface Props {
   locale: string; pageId: string; eyebrow: string; title: string; intro: string;
-  chips?: string[]; secondary?: { page: string; label: UIKey; hash?: string } | null; primary?: boolean;
+  chips?: string[]; stats?: Stat[]; secondary?: { page: string; label: UIKey; hash?: string } | null; primary?: boolean;
+  variant?: HeroVariant;
+  /** statement only: false when the page shows its photo elsewhere on the page. */
+  mosaicPhoto?: boolean;
+  /** Section system */
+  total: number; take: string; foot: string;
 }
-const { locale, pageId, eyebrow, title, intro, chips = [], secondary = { page: 'pricing', label: 'cta.pricing' }, primary = true } = Astro.props;
+const { locale, pageId, eyebrow, title, intro, chips = [], stats = [], secondary = { page: 'pricing', label: 'cta.pricing' }, primary = true, mosaicPhoto = true, total, take, foot } = Astro.props;
 const t = useT(locale);
-// A page photo (src/data/photos.ts) takes the art column; pages without one keep their geometry.
 const photo = HERO_PHOTOS[pageId];
-const hasArt = !photo && Astro.slots.has('art');
+const v: HeroVariant = Astro.props.variant ?? heroVariantFor(pageId);
+const hasArt = Astro.slots.has('art');
+const hasExtra = Astro.slots.has('extra');
+const statement = v === 'statement';
+const blueprint = v === 'blueprint';
+const mosaicImg = statement && mosaicPhoto && photo ? photo : null;
+// What sits in the visual column.
+const visual: 'mosaic' | 'art' | 'photo' | null = statement ? 'mosaic' : blueprint && hasArt ? 'art' : photo ? 'photo' : hasArt ? 'art' : null;
+const photoPanel = blueprint && hasArt && photo; // blueprint keeps its wide photo panel below
+const sizes = '(min-width: 1280px) 760px, (min-width: 760px) 46vw, 100vw';
 ---
-<section class="phero">
-  <div class="container">
-    <Breadcrumbs locale={locale} pageId={pageId} />
-    <div class:list={['phero__grid', hasArt && 'phi-grid', photo && 'phero__grid--photo']}>
-      <div class="phero__copy">
-        <p class="eyebrow">{eyebrow}</p>
-        <h1>{title}</h1>
-        <p class="lead">{intro}</p>
-        {chips.length > 0 && <ul class="cluster phero__chips" role="list">{chips.map((c) => <li class="chip"><span class="dot"></span>{c}</li>)}</ul>}
-        <slot name="extra" />
-        {(primary || secondary) && (
-          <div class="cluster phero__ctas">
-            {primary && <a class="btn btn--gold btn-glow" href={href('book', locale)}>{t('cta.book')}<Icon name="arrow" /></a>}
-            {secondary && <a class="btn btn--ghost" href={href(secondary.page, locale, secondary.hash)}>{t(secondary.label)}</a>}
-          </div>
-        )}
-      </div>
-      {hasArt && <div class="phero__art"><slot name="art" /></div>}
-      {photo && (
-        <div class="phero__photo">
-          <Photo photo={photo} eager sizes="(min-width: 1280px) 520px, (min-width: 960px) 42vw, 100vw" />
+<div class="crumbs-bar"><Breadcrumbs locale={locale} pageId={pageId} /></div>
+<Section n={0} total={total} layout="custom" class={`phero phero--${v}`} aria-labelledby="page-h1" take={take} foot={foot}>
+  {Astro.slots.has('mark') && <div class="hero-mark" aria-hidden="true"><slot name="mark" /></div>}
+  <div class:list={['v-hero', !visual && 'is-solo']}>
+    <div class="phero__copy">
+      <p class="eyebrow">{eyebrow}</p>
+      <h1 id="page-h1" class="title">{title}</h1>
+      <p class="lead">{intro}</p>
+      {(chips.length > 0 || stats.length > 0) && <div class="rule" aria-hidden="true"></div>}
+      {chips.length > 0 && <ul class="meta phero__chips" role="list">{chips.map((c) => <li>{c}</li>)}</ul>}
+      {stats.length > 0 && (
+        <dl class="stats">
+          {stats.map((s) => <div class="stat" data-reveal><dd><b>{s.value}</b></dd><dt>{s.label}</dt></div>)}
+        </dl>
+      )}
+      {hasExtra && <div class="phero__extra"><slot name="extra" /></div>}
+      {(primary || secondary) && (
+        <div class="btns phero__ctas">
+          {primary && <a class="btn btn--gold btn-glow" href={href('book', locale)}>{t('cta.book')}<Icon name="arrow" /></a>}
+          {secondary && <a class="btn btn--ghost ghost" href={href(secondary.page, locale, secondary.hash)}>{t(secondary.label)}</a>}
         </div>
       )}
     </div>
+    {visual === 'photo' && photo && <div class="hero-visual"><figure class="hero-photo"><Photo photo={photo} eager sizes={sizes} /></figure></div>}
+    {visual === 'art' && <div class="hero-visual phero__art"><slot name="art" /></div>}
+    {visual === 'mosaic' && (
+      <div class="hero-visual phero__mosaic">
+        {mosaicImg
+          ? <div class="phero__tile phero__tile--photo"><Photo photo={mosaicImg} eager sizes="(min-width: 960px) 30vw, 62vw" /></div>
+          : <div class="phero__tile phero__tile--photo phero__tile--geo" aria-hidden="true"><svg viewBox="0 0 377 233" fill="none"><GoldenRect n={10} size={377} ox={0} oy={0} tone="faint" labels={false} /></svg></div>}
+        <div class="phero__tile phero__tile--rect" aria-hidden="true">
+          <svg viewBox="0 0 233 144" fill="none"><GoldenRect n={8} size={233} ox={0} oy={0} tone="faint" labels={false} /></svg>
+        </div>
+        <div class="phero__tile phero__tile--art" aria-hidden="true">{hasArt ? <slot name="art" /> : <svg viewBox="0 0 89 89" fill="none"><circle cx="44.5" cy="44.5" r="34" class="phero__ring" /><circle cx="44.5" cy="44.5" r="3" class="phero__dot" /></svg>}</div>
+      </div>
+    )}
   </div>
-</section>
-<style>
-  .phero { padding-block: var(--s-34) var(--section-y-tight); position: relative; overflow: hidden; border-bottom: 1px solid var(--line);
-    background: radial-gradient(900px 520px at 88% -12%, rgb(var(--gold-rgb) / 0.07), transparent 66%); }
-  .phero__grid { margin-top: var(--s-55); }
-  .phero__copy h1 { font-size: clamp(2.5rem, 1.5rem + 3.8vw, 3.9rem); }
-  .phero__copy { display: grid; gap: var(--s-21); justify-items: start; }
-  .phero__copy h1 { max-width: 16em; }
-  .phero__chips { list-style: none; padding: 0; }
-  .phero__ctas { margin-top: var(--s-8); }
-  .phero__art { max-width: 420px; inline-size: 100%; justify-self: center; }
-  @media (max-width: 959px) { .phero__art { max-width: 280px; order: -1; justify-self: start; opacity: 0.9; } }
+  {photoPanel && photo && <figure class="hero-panel"><Photo photo={photo} eager sizes="(min-width: 1280px) 1700px, 100vw" /></figure>}
+</Section>
 
-  /* Photo hero: copy left, photo right (~43%) on desktop; photo under the copy on mobile. */
-  .phero__grid--photo { display: grid; gap: var(--s-34); align-items: center; }
-  .phero__grid--photo > * { min-width: 0; }
-  .phero__photo { position: relative; overflow: hidden; border-radius: var(--r-21); border: 1px solid rgb(var(--soma-rgb) / 0.08); aspect-ratio: 16 / 10; background: var(--void-2); }
-  .phero__photo :global(img) { position: absolute; inset: 0; block-size: 100%; object-fit: cover; }
-  /* Soft dark gradient on the edge that faces the copy (top on mobile, start edge on desktop). */
-  .phero__photo::after { content: ''; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--void) 55%, transparent), transparent 32%); }
-  @media (min-width: 960px) {
-    .phero__grid--photo { grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr); gap: var(--s-55); }
-    .phero__photo { aspect-ratio: 5 / 4; }
-    .phero__photo::after { background: linear-gradient(90deg, color-mix(in srgb, var(--void) 60%, transparent), transparent 34%); }
-    [dir='rtl'] .phero__photo::after { background: linear-gradient(270deg, color-mix(in srgb, var(--void) 60%, transparent), transparent 34%); }
-  }
+<style>
+  .phero__chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  .phero__chips li { position: relative; padding-inline-start: 14px; }
+  .phero__chips li::before { content: ''; position: absolute; inset-inline-start: 0; top: .62em; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--gold); }
+  .stats { margin: 22px 0 0; }
+  .stat { display: flex; flex-direction: column-reverse; }
+  .stat dd { margin: 0; }
+  .stat dt { font-size: 13px; color: var(--mute); }
+  .phero__chips + .stats { margin-top: 16px; }
+  .phero__extra { margin-top: 22px; }
+  .phero__extra + .btns { margin-top: 18px; }
+  .phero__art { display: grid; place-items: center; }
+  .phero__art :global(svg) { inline-size: 100%; max-inline-size: 460px; block-size: auto; }
+  /* Golden-rectangle mosaic (company pages) — tiles unchanged, sized for the column. */
+  .phero__mosaic { display: grid; grid-template-columns: 1.618fr 1fr; grid-template-rows: auto auto; gap: 10px; }
+  .phero__tile { border-radius: var(--r-13); overflow: hidden; border: 1px solid var(--line); background: var(--void-2); }
+  .phero__tile--photo { grid-row: span 2; }
+  .phero__tile--photo :global(img) { inline-size: 100%; block-size: 100%; object-fit: cover; }
+  .phero__tile--geo, .phero__tile--rect, .phero__tile--art { display: grid; place-items: center; padding: 10px; }
+  .phero__tile :global(svg) { inline-size: 100%; block-size: auto; }
+  .phero__ring { stroke: rgb(var(--gold-rgb) / .6); }
+  .phero__dot { fill: var(--gold); }
+  .hero-mark :global(svg) { inline-size: 377px; block-size: auto; }
 </style>

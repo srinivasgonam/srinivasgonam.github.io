@@ -169,3 +169,53 @@ Do not add colours outside this token set. Do not fill with spectrum. Do not blu
 content that must be read. Do not put glass on every card. Do not animate
 continuously. Do not force φ into forms, tables or legal prose. Do not invent
 imagery — the geometry *is* the imagery.
+
+## 5. Category themes
+
+Categories differ by **design style, not colour**. `src/data/categories.ts`
+maps every page to a category (`categoryFor()`); `Base.astro` sets
+`<html data-category="…">` (omitted on core pages, so they are unchanged);
+`src/styles/categories.css` holds the section rules, scoped to `main`; the hero
+composition is the `variant` prop of `PageHero.astro` (defaults per category).
+
+| Category | Pages | Hero variant | Hairline | Style |
+|---|---|---|---|---|
+| core | home, book, privacy, terms, 404 | default | — | unchanged |
+| capabilities | capabilities, cap-* | showcase | `--spec-7` | photo bleeds 61.8 % to the end edge under a scrim, glyph watermark; studio cards, bento deliverables (1.618 : 1 : 1), glyph band |
+| solutions | solutions, sol-* | editorial | `--spec-5` | 4:5 portrait on the start side, rule-divided copy; problem → outcome ledger with sticky heading, mono numerals, flat ruled cards, wider rhythm |
+| industries | industries, ind-* | panorama | `--spec-4` | 21:9 banner, glass copy panel overlapping it; capability fact strip, stats band with dividers, mirrored value row, horizontal sector cards |
+| model | gc3, how, why | blueprint | `--spec-6` | construction grid behind geometry, wide rounded photo panel below; "FIG. 0n" labels, 3 px radii, gridded gate diagram, mono stats |
+| pricing | pricing, pilot, calculator, custom-pod | compact | `--spec-3` | centred hero, wide rounded photo panel below (r-21, never round); hairline term rows |
+| resources | resources, insights, faq | magazine | `--spec-1` | text masthead under a rule; featured 16:9 story card; list grid with top rules |
+| company | about, structure, trust, security, contact | statement | `--spec-2` | display h1, pull-quote intro, golden mosaic (photo + GoldenRect + art); commitments seal after the hero (about, trust) |
+
+Rules: existing tokens only, gold the single accent; the only colour variation
+is the category hairline (`--cat-hair`, a `--spec-*` token) on 1 px details:
+the featured `.spec-edge` rim and the in-page nav underline, hidden in forced
+colours. Photos only from `photos.ts`; where a layout wants more imagery, use
+geometry (PageArt, CapGlyph, GoldenRect). Header, mega menu, footer, mobile bar,
+locale switcher, breadcrumbs, forms and the home page are never themed. All
+rules use logical properties, so RTL mirrors automatically.
+
+### 5.1 Layout systems per category
+
+Each category also has one layout system (CATEGORY-THEMES.md part 2), built from
+reusable parts in `src/components/layout/`:
+
+- `TabPanels`: progressive tabs. Every panel is server-rendered in reading order.
+  Without JS the tab row stays hidden and the panels stack; with JS you get an ARIA
+  tablist with arrow keys, Home/End, and #hash deep links. Used on solutions
+  (landing: how / deliverables / engagement; hub: scoping / credits / shared) and
+  model (gc3, how).
+- `AltRow`: alternating media/text rows, with a photo or geometry as the media.
+  Used for industries (landing rows, hub sectors) and the company explore rows.
+- `ImageBand`: a full-width photo band with a solid text panel overlapping it. Used
+  on company/about.
+- `PlanCompare`: the plan table, built from `commercial.ts` only.
+- `LpEngagement`: the landing pricing section, placed per layout.
+- `.rpanel`: a large r-21 rounded panel. The PageHero `split` variant is the
+  solutions hero.
+
+Rules: at most 2 card styles per category, one gold CTA per section, content
+unchanged (a text diff of every en-US page against the pre-theme build shows 0
+missing strings), and every layout stacks into one column below 960px.
