@@ -1,0 +1,50 @@
+/* ==========================================================================
+   HOME PERFORMANCE PASS (2026-12-08) — smooth scrolling over the live WebGL globe.
+   backdrop-filter over an animating canvas has to be re-blurred EVERY frame for
+   every panel on screen, which was the main source of scroll lag. Large content
+   panels drop the blur and get a slightly denser glass so they read the same.
+   The hero badge / glass bar and the scrolled header keep their blur (small areas).
+   No animation, class, keyframe or hook is changed.
+   Revert: sh _backups/REVERT-PERF.sh
+   ========================================================================== */
+:root:has(> body[data-page='home']) {
+  --a-glass: rgb(var(--bindu-void-1-rgb) / .74);
+  --a-glass-2: rgb(var(--bindu-void-2-rgb) / .82);
+}
+
+body[data-page='home'] main :is(
+  .needs a, .ecard, .bento-card, .magic-bento__card, .pod-card, .podcard, .commit, .step, .vs, .glass,
+  .a-card, .a-stat, .a-stats, .a-dashboard, .plans, .a-cta-card, .a-btn-outline
+) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Keep the fixed globe and the hero ink on their own compositor layers. */
+.planet-canvas, .fs-canvas { transform: translateZ(0); }
+
+/* PageSpeed pass (2026-12-18; revert: sh _backups/REVERT-PAGESPEED.sh).
+   The globe now starts after page load, so the canvas carries a CSS copy of the globe shader's own
+   backdrop (navy var(--bindu-void-1) fading toward the edges + a soft blue halo). The WebGL frame paints over it
+   opaquely once it runs, so there is no colour jump. Where WebGL is skipped (html[data-gpu='none'])
+   this stays as the static backdrop, with the halo in the globe's resting spot. */
+.planet-canvas {
+  background:
+    radial-gradient(38vmax 38vmax at 50% 112%, rgb(var(--bindu-raga-blue-rgb) / .22), transparent 70%),
+    radial-gradient(120% 120% at 50% 50%, var(--bindu-void-1) 0%, var(--bindu-void) 55%, var(--bindu-void) 100%);
+}
+html[data-gpu='none'] .planet-canvas {
+  background:
+    radial-gradient(30vmax 30vmax at 50% 58%, rgb(var(--bindu-raga-blue-rgb) / .28), rgb(var(--bindu-raga-cyan-rgb) / .05) 55%, transparent 72%),
+    radial-gradient(120% 120% at 50% 50%, var(--bindu-void-1) 0%, var(--bindu-void) 55%, var(--bindu-void) 100%);
+}
+
+/* Smoothness pass 2026-12-19 (revert: sh _backups/REVERT-SMOOTH.sh): the heavy pieces inside each
+   section (photos with 80px shadows + colour filter, the dashboard, plan card, CTA card) get their own
+   compositor layer. The section frames' clip-path "open out" reveal then repaints only the light frame
+   background each frame, not these. Same look; measured ~25% less scroll jank on integrated graphics. */
+body[data-page='home'] .sec .frame .scene-photo,
+body[data-page='home'] .sec .frame .story-photo,
+body[data-page='home'] .a-dashboard,
+body[data-page='home'] .plans,
+body[data-page='home'] .a-cta-card { will-change: transform; }

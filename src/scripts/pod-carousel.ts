@@ -10,7 +10,7 @@
 interface PCItem { index: number; name: string; full: string; summary: string; price: string; credits: string; href: string; track: string; photo?: { src: string; srcset: string; alt: string } | null }
 
 const PRESET = { tilt: -5, perspective: 2500, spread: 1, curve: 1, inward: false } as const;
-const TILES = 6;
+const TILES = 4; // perf 2026-12-08: was 6 (user chose 4 slices per card)
 const OVERLAP = 2.5;
 const DRAG_THRESHOLD = 5;
 const SPRING = 118;
@@ -85,6 +85,8 @@ function init(root: HTMLElement) {
   const ring = document.createElement('div'); ring.className = 'pc-ring';
   const glyphSources = Array.from(root.querySelectorAll<HTMLElement>('[data-pc-glyph] svg'));
   const cardEls: HTMLElement[] = [];
+  const shadeEls: HTMLElement[][] = [];   // each card's shade layers, so depth fade touches only these
+  const depthCache: string[] = [];
 
   const buildFace = (item: PCItem, i: number) => {
     const face = document.createElement('div');
@@ -107,6 +109,8 @@ function init(root: HTMLElement) {
       // Full-bleed photo card (self-hosted Unsplash, see src/data/photos.ts) under a dark scrim so text stays readable.
       face.classList.add('has-photo');
       const img = document.createElement('img');
+      // PageSpeed pass 2026-12-18: lazy so the photos load as the carousel nears the viewport, not during page load.
+      img.loading = 'lazy';
       img.className = 'pc-photo'; img.src = item.photo.src; img.srcset = item.photo.srcset;
       img.sizes = '(max-width: 640px) 200px, 300px'; img.alt = item.photo.alt;
       img.width = 800; img.height = 1000; img.decoding = 'async'; img.draggable = false;
@@ -160,6 +164,7 @@ function init(root: HTMLElement) {
     });
     ring.append(card);
     cardEls.push(card);
+    shadeEls.push(Array.from(card.querySelectorAll<HTMLElement>('.pc-shade')));
   });
   camera.append(ring);
   stage.append(camera);
@@ -185,9 +190,10 @@ function init(root: HTMLElement) {
   const openName = root.querySelector<HTMLElement>('[data-pc-open-name]');
   const restart = (el: Element | null, cls: string) => {
     if (!el || reduced) return;
+    // Perf (2026-12-08): replay the one-shot animation on the next frame instead of forcing a
+    // synchronous whole-page reflow (offsetWidth), which cost ~170 ms per swap on the home page.
     el.classList.remove(cls);
-    void (el as HTMLElement).offsetWidth;  // reflow so the one-shot animation replays
-    el.classList.add(cls);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add(cls)));
   };
   const live = root.querySelector<HTMLElement>('[data-pc-live]');
 
@@ -310,8 +316,13 @@ function init(root: HTMLElement) {
       // Highlight: the card nearest the front steps forward and rises, easing in as it arrives.
       const pop = reduced ? 0 : Math.pow(Math.max(0, facing), POP_SHARP);
       card.style.transform = `rotateY(${base}deg) translateZ(${R + pop * POP_Z}px) translateY(${lift - pop * POP_Y}px)`;
-      const fade = DEPTH_FADE * Math.pow((1 - facing) / 2, 1.25);
-      card.style.setProperty('--pc-depth', fade.toFixed(3));
+      // Depth fade: write opacity straight onto the shade layers, and only when it changes.
+      // (Setting a CSS variable on the card restyled its whole subtree every frame.)
+      const fade = (DEPTH_FADE * Math.pow((1 - facing) / 2, 1.25)).toFixed(2);
+      if (depthCache[i] !== fade) {
+        depthCache[i] = fade;
+        for (const s of shadeEls[i]) s.style.opacity = fade;
+      }
     }
 
     const active = ((Math.round(-state.angle / step) % count) + count) % count || 0;
@@ -469,8 +480,11 @@ function init(root: HTMLElement) {
 
   const ro = new ResizeObserver(() => { measure(); wake(); });
   ro.observe(root);
+  let seen = false;
   const io = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
+    // The ring may be pre-built off-screen; play the rise intro the first time it's actually seen.
+    if (visible && !seen) { seen = true; if (!reduced) { state.introDone = false; state.introStart = 0; } }
     if (visible) wake(); else { cancelAnimationFrame(raf); raf = 0; state.last = 0; }
   }, { threshold: 0.1 });
   io.observe(root);
@@ -488,6 +502,29 @@ function init(root: HTMLElement) {
   wake();
 }
 
-document.querySelectorAll<HTMLElement>('[data-pod-carousel]').forEach(init);
+// Build each carousel only as it nears the viewport, so its ~70 card slices don't slow the
+// page load. The static fallback list shows until then (and without JS).
+// Perf (2026-12-08): building the ring (~2,000 nodes) cost ~1 s of main thread, and doing it on
+// approach meant it landed mid-scroll. Now it is pre-built while the page is idle AND the user
+// isn't scrolling (shortly after load); approaching it still builds it as a fallback.
+document.querySelectorAll<HTMLElement>('[data-pod-carousel]').forEach((root) => {
+  if (!('IntersectionObserver' in window)) { init(root); return; }
+  let built = false;
+  const build = () => { if (built) return; built = true; io.disconnect(); init(root); };
+  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) build(); }, { rootMargin: '1200px 0px' });
+  io.observe(root);
+
+  let lastScroll = 0;
+  addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
+  const idle = (cb: () => void) =>
+    'requestIdleCallback' in window ? (window as any).requestIdleCallback(cb, { timeout: 2000 }) : setTimeout(cb, 200);
+  const tryPrebuild = () => {
+    if (built) return;
+    if (performance.now() - lastScroll < 500) { setTimeout(tryPrebuild, 300); return; }
+    idle(build);
+  };
+  const afterLoad = () => setTimeout(tryPrebuild, 1400); // after the hero's load animation
+  if (document.readyState === 'complete') afterLoad(); else addEventListener('load', afterLoad, { once: true });
+});
 
 export {};
